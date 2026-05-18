@@ -21,6 +21,14 @@ import ray
 from lcb_integration.compute_code_generation_metrics import check_correctness_remote
 from lcb_integration.extraction_utils import LMStyle, extract_code
 from pydantic import BaseModel
+from ray.util.scheduling_strategies import NodeAffinitySchedulingStrategy
+
+# Pin verification tasks to the node that hosts this resources server, since the
+# per-server .venv referenced by `runtime_env.py_executable` only exists locally.
+_LOCAL_NODE_STRATEGY = NodeAffinitySchedulingStrategy(
+    node_id=ray.get_runtime_context().get_node_id(),
+    soft=False,
+)
 
 from nemo_gym.base_resources_server import (
     BaseResourcesServerConfig,
@@ -206,7 +214,9 @@ class CompCodingResourcesServer(SimpleResourcesServer):
                 self.config.debug,  # debug
             )
 
-            future = check_correctness_remote.remote(*task_args)
+            future = check_correctness_remote.options(
+                scheduling_strategy=_LOCAL_NODE_STRATEGY,
+            ).remote(*task_args)
             result, metadata = await loop.run_in_executor(None, ray.get, future)
 
             unit_tests_time_taken = time() - start_time

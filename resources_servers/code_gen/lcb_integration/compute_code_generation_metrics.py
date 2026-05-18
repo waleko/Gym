@@ -52,7 +52,9 @@ _CODE_GEN_DIR = str(Path(__file__).parent.parent)
 
 
 @ray.remote(
-    scheduling_strategy="SPREAD",
+    num_cpus=0.01,  # fractional so many tasks pack on one node; bound real concurrency upstream
+    # Scheduling is overridden at call site with NodeAffinitySchedulingStrategy to pin
+    # to the node hosting the resources server (where this .venv was created).
     runtime_env={
         "py_executable": sys.executable,
         "env_vars": {"PYTHONPATH": _CODE_GEN_DIR},
